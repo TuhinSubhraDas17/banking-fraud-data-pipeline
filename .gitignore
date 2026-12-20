@@ -11,3 +11,4 @@ dbt/target/
 dbt/dbt_packages/
 dbt/logs/
 profiles.yml
+data/sample/paysim_500k.csv
