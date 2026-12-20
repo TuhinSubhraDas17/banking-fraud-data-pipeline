@@ -1,202 +1,148 @@
-# \# Banking Fraud Data Pipeline
+# Banking Fraud Data Pipeline
+
+An end-to-end batch data pipeline for synthetic banking transactions. The target design uses an S3-compatible data lake (bronze/silver/gold), Apache Spark transformations, Snowflake, dbt, and Airflow.
+
+> **Project status:** The repository is currently in the architecture and scaffolding phase. The pipeline components and runnable configuration are still being added.
+
+## Why this project
+
+Fraud monitoring requires reliable transaction history, consistent account and currency dimensions, and explainable business metrics. This project demonstrates how to build a layered data platform that can ingest synthetic transaction data, normalize exchange rates, apply data quality checks, and prepare daily fraud and account-risk marts.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    subgraph SRC["Sources"]
+        A1["PaySim transactions<br/>CSV, synthetic"]
+        A2["Frankfurter FX API<br/>daily rates"]
+    end
+
+    subgraph LAKE["S3 data lake (MinIO locally)"]
+        R["raw/"]
+        B["bronze/"]
+        S["silver/"]
+        G["gold/"]
+    end
+
+    subgraph SPARK["PySpark jobs"]
+        J1["bronze<br/>schema and ingest metadata"]
+        J2["silver<br/>clean, deduplicate, data quality"]
+        J3["gold<br/>facts and dimensions"]
+    end
+
+    subgraph WH["Snowflake"]
+        RAW["RAW"]
+        STG["STAGING"]
+        MART["MARTS"]
+    end
+
+    A1 --> R
+    A2 --> R
+    R --> J1 --> B
+    B --> J2 --> S
+    S --> J3 --> G
+    G -->|"COPY INTO"| RAW
+    RAW --> DBT["dbt models and tests"]
+    DBT --> STG --> MART --> BI["Analytics SQL"]
+
+    AF["Airflow DAG"] -. orchestrates .-> J1
+    AF -.-> J2
+    AF -.-> J3
+    AF -.-> RAW
+    AF -.-> DBT
+
+    DQ["Data quality checks"] -.-> J2
+    DQ -.-> DBT
+    CI["GitHub Actions CI"] -.-> DBT
+```
+
+## Tech stack
+
+| Layer | Tool |
+|---|---|
+| Storage | Amazon S3 or MinIO |
+| Processing | PySpark |
+| Warehouse | Snowflake |
+| Transformation and testing | dbt |
+| Orchestration | Apache Airflow |
+| Packaging and CI | Docker and GitHub Actions |
+
+## Data sources
+
+- **PaySim**: synthetic financial transactions used for fraud and anti-fraud experimentation.
+- **Frankfurter**: public daily foreign-exchange rates used to normalize transaction values.
+
+Source licensing and data acquisition details will be documented before the ingestion implementation is completed.
+
+## Target data model
+
+- **Bronze:** validated source records with ingest metadata.
+- **Silver:** cleaned, deduplicated, standardized transactions and currencies.
+- **Gold:** dimensional facts and dimensions, including:
+  - `fct_transactions`
+  - `dim_account`
+  - `dim_date`
+  - `dim_currency`
+- **dbt marts:** daily fraud-rate metrics and high-risk account metrics.
+
+## Repository layout
+
+| Directory | Purpose |
+|---|---|
+| `airflow/dags/` | Airflow orchestration DAGs |
+| `data/sample/` | Small local sample data |
+| `dbt/` | dbt models and tests |
+| `docker/` | Container configuration |
+| `docs/decisions/` | Architecture decision records |
+| `infra/` | AWS and Snowflake infrastructure |
+| `ingestion/` | Source ingestion code |
+| `quality/` | Shared data-quality checks |
+| `scripts/` | Local setup and utility scripts |
+| `spark/jobs/` | PySpark pipeline jobs |
+| `spark/common/` | Shared PySpark utilities |
+| `tests/` | Automated tests |
 
-# 
+## Planned pipeline stages
 
-# End-to-end batch pipeline on synthetic banking transactions: S3 lake (bronze/silver/gold) → Snowflake → dbt → Airflow, containerized with CI and data quality checks.
+1. Ingest PaySim and FX data into object storage.
+2. Add metadata and create bronze tables.
+3. Clean, deduplicate, standardize, and validate silver records.
+4. Build transaction facts and dimensions in the gold layer.
+5. Load gold records into Snowflake.
+6. Build dbt staging and mart models.
+7. Run orchestration and scheduled data-quality checks.
 
-# 
+## Data quality
 
-# \## Why this project
+Planned checks include:
 
-# One short paragraph: the business problem (fraud monitoring, FX-normalized reporting) and what it demonstrates.
+- Schema and required-value validation
+- Duplicate detection
+- Quarantine storage for invalid records
+- Transaction balance reconciliation
+- dbt uniqueness, relationship, accepted-value, and freshness tests
 
-# 
+## CI/CD
 
-# \## Architecture
+The planned GitHub Actions workflow will run linting, unit tests, dbt builds against DuckDB for local/CI validation, and Docker builds.
 
-# ```mermaid
+## Cost controls
 
-# flowchart LR
+Planned cost controls include an XS Snowflake warehouse, 60-second auto-suspend, a Snowflake resource monitor, AWS budget alerts, and DuckDB for CI transformations that do not require a cloud warehouse.
 
-# &#x20;   subgraph SRC\["Sources"]
+## Roadmap
 
-# &#x20;       A1\["PaySim transactions<br/>CSV, synthetic"]
+- Implement bronze, silver, and gold Spark jobs
+- Add Airflow scheduling and retries
+- Configure local MinIO and Docker Compose
+- Add Snowflake and dbt models
+- Add sample dashboard queries
+- Add streaming ingestion
+- Add slowly changing account dimensions
+- Add infrastructure as code
 
-# &#x20;       A2\["Frankfurter FX API<br/>daily rates"]
+## Author
 
-# &#x20;   end
+Tuhin Subhra Das
 
-# 
-
-# &#x20;   subgraph LAKE\["S3 data lake (MinIO locally)"]
-
-# &#x20;       R\["raw/"]
-
-# &#x20;       B\["bronze/"]
-
-# &#x20;       S\["silver/"]
-
-# &#x20;       G\["gold/"]
-
-# &#x20;   end
-
-# 
-
-# &#x20;   subgraph SPARK\["PySpark jobs (Docker)"]
-
-# &#x20;       J1\["bronze<br/>schema + ingest metadata"]
-
-# &#x20;       J2\["silver<br/>clean, dedupe, DQ checks"]
-
-# &#x20;       J3\["gold<br/>facts and dims, FX-enriched"]
-
-# &#x20;   end
-
-# 
-
-# &#x20;   subgraph WH\["Snowflake"]
-
-# &#x20;       RAW\["RAW"]
-
-# &#x20;       STG\["STAGING"]
-
-# &#x20;       MART\["MARTS"]
-
-# &#x20;   end
-
-# 
-
-# &#x20;   A1 --> R
-
-# &#x20;   A2 --> R
-
-# &#x20;   R --> J1 --> B --> J2 --> S --> J3 --> G
-
-# &#x20;   G -- "COPY INTO" --> RAW
-
-# &#x20;   RAW --> DBT\["dbt: models + tests"]
-
-# &#x20;   DBT --> STG --> MART --> BI\["Dashboard / analytics SQL"]
-
-# 
-
-# &#x20;   AF\["Airflow DAG (Docker)"] -. orchestrates .-> J1
-
-# &#x20;   AF -.-> J2
-
-# &#x20;   AF -.-> J3
-
-# &#x20;   AF -.-> RAW
-
-# &#x20;   AF -.-> DBT
-
-# &#x20;   AF -- "failure alerts" --> SNS\["SNS email (optional)"]
-
-# &#x20;   DQ\["DQ: PySpark checks + dbt tests"] -.-> J2
-
-# &#x20;   DQ -.-> DBT
-
-# &#x20;   CI\["GitHub Actions CI<br/>lint, pytest, dbt build on DuckDB, docker build"] -.-> DBT
-
-# ```
-
-# 
-
-# \## Tech stack
-
-# | Layer | Tool |
-
-# |---|---|
-
-# | Storage | S3 (MinIO locally) |
-
-# | Processing | PySpark |
-
-# | Warehouse | Snowflake |
-
-# | Transform/test | dbt |
-
-# | Orchestration | Airflow |
-
-# | Packaging/CI | Docker, GitHub Actions |
-
-# 
-
-# \## Data sources
-
-# PaySim (synthetic transactions), Frankfurter API (FX rates). Links and licenses.
-
-# 
-
-# \## Data model
-
-# Bronze / silver / gold definitions. Gold tables: fct\_transactions, dim\_account, dim\_date, dim\_currency. Marts: daily fraud rate, high-risk accounts.
-
-# 
-
-# \## Quickstart (local, free)
-
-# 1\. Prerequisites
-
-# 2\. Copy .env.example to .env
-
-# 3\. docker compose up
-
-# 4\. Trigger the DAG
-
-# 5\. Run dbt build
-
-# 
-
-# \## Pipeline stages
-
-# Ingestion, bronze, silver, gold, load to Snowflake, dbt marts.
-
-# 
-
-# \## Data quality
-
-# PySpark checks, quarantine table, dbt tests, balance reconciliation, freshness.
-
-# 
-
-# \## Orchestration
-
-# DAG diagram/screenshot, schedule, retries, backfill example.
-
-# 
-
-# \## CI/CD
-
-# What runs on every push: lint, pytest, dbt build on DuckDB, docker build.
-
-# 
-
-# \## Cost controls
-
-# XS warehouse, 60s auto-suspend, resource monitor, AWS budget alert, DuckDB for CI.
-
-# 
-
-# \## Design decisions
-
-# Why Spark and dbt both, why DuckDB in CI, partitioning choice, idempotency approach.
-
-# 
-
-# \## Results
-
-# Screenshots: DAG run, dbt docs lineage, sample dashboard query.
-
-# 
-
-# \## Roadmap
-
-# Streaming ingestion, SCD2 on dim\_account, Terraform.
-
-# 
-
-# \## Author
-
-# Tuhin Subhra Das · LinkedIn · GitHub
-
+- [GitHub](https://github.com/TuhinSubhraDas17)
