@@ -12,5 +12,21 @@ services:
     volumes:
       - s3_data:/data
 
+  spark:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.spark
+    image: capstone-spark
+    profiles: ["jobs"]
+    depends_on:
+      - s3
+    env_file: .env
+    environment:
+      S3_ENDPOINT: http://s3:9000
+      PYTHONPATH: /app
+    volumes:
+      - ./spark:/app/spark
+    working_dir: /app
+
 volumes:
   s3_data:
