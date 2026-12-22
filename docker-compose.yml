@@ -26,6 +26,7 @@ services:
       PYTHONPATH: /app
     volumes:
       - ./spark:/app/spark
+      - ./tests:/app/tests
     working_dir: /app
 
 volumes:

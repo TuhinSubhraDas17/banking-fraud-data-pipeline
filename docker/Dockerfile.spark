@@ -5,6 +5,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 RUN pip install --no-cache-dir pyspark==3.5.3
+RUN pip install --no-cache-dir pytest
 
 # S3A connector jars (versions match the Hadoop 3.3.4 bundled with PySpark 3.5)
 RUN SPARK_JARS=$(python -c "import pyspark,os;print(os.path.join(os.path.dirname(pyspark.__file__),'jars'))") \
