@@ -1,0 +1,19 @@
+[silver] data quality report (BEFORE the balance-rule fix: tolerance 0.01, single orig_balance_mismatch flag)
++---------------------------+------+-----------+
+|metric                     |value |pct_of_rows|
++---------------------------+------+-----------+
+|bronze_rows                |489433|NULL       |
+|duplicates_removed         |0     |NULL       |
+|rows_after_dedupe          |489433|100.0      |
+|fraud_rows                 |659   |0.135      |
+|quarantined_rows           |0     |0.0        |
+|rows_with_filled_fx_rate   |150152|30.679     |
+|hard__null_key_field       |0     |0.0        |
+|hard__invalid_txn_type     |0     |0.0        |
+|hard__invalid_amount       |0     |0.0        |
+|hard__negative_balance     |0     |0.0        |
+|hard__missing_fx_rate      |0     |0.0        |
+|soft__zero_amount          |4     |0.001      |
+|soft__orig_balance_mismatch|290793|59.414     |
+|soft__dest_balance_mismatch|48405 |9.89       |
++---------------------------+------+-----------+

@@ -1,0 +1,37 @@
+
+[silver] data quality report
++---------------------------+------+-----------+
+|metric                     |value |pct_of_rows|
++---------------------------+------+-----------+
+|bronze_rows                |489433|NULL       |
+|duplicates_removed         |0     |NULL       |
+|rows_after_dedupe          |489433|100.0      |
+|fraud_rows                 |659   |0.135      |
+|quarantined_rows           |0     |0.0        |
+|rows_with_filled_fx_rate   |150152|30.679     |
+|hard__null_key_field       |0     |0.0        |
+|hard__invalid_txn_type     |0     |0.0        |
+|hard__invalid_amount       |0     |0.0        |
+|hard__negative_balance     |0     |0.0        |
+|hard__missing_fx_rate      |0     |0.0        |
+|soft__zero_amount          |4     |0.001      |
+|soft__orig_balance_floored |277076|56.612     |
+|soft__orig_balance_mismatch|3     |0.001      |
+|soft__dest_balance_mismatch|20679 |4.225      |
++---------------------------+------+-----------+
+
+[silver] sample rows with euro amounts
++----------+--------+---------+----------+----------+------------+----------------------+
+|event_date|txn_type|amount   |amount_eur|eur_to_ccy|fx_is_filled|dq_soft_flags         |
++----------+--------+---------+----------+----------+------------+----------------------+
+|2026-01-01|CASH_IN |261381.49|222452.33 |1.175     |true        |[]                    |
+|2026-01-01|PAYMENT |5213.13  |4436.71   |1.175     |true        |[]                    |
+|2026-01-01|PAYMENT |3748.18  |3189.94   |1.175     |true        |[]                    |
+|2026-01-01|PAYMENT |1147.18  |976.32    |1.175     |true        |[orig_balance_floored]|
+|2026-01-01|CASH_OUT|98036.67 |83435.46  |1.175     |true        |[orig_balance_floored]|
+|2026-01-01|CASH_OUT|58716.05 |49971.11  |1.175     |true        |[]                    |
+|2026-01-01|PAYMENT |3218.68  |2739.3    |1.175     |true        |[]                    |
+|2026-01-01|CASH_IN |33397.94 |28423.78  |1.175     |true        |[]                    |
++----------+--------+---------+----------+----------+------------+----------------------+
+only showing top 8 rows
+
