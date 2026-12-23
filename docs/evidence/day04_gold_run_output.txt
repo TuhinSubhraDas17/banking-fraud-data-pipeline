@@ -1,0 +1,50 @@
+
+[gold] reconciliation checks
+  PASS  row_count_matches_silver: silver=489433 gold=489433
+  PASS  transaction_id_unique: distinct=489433 rows=489433
+  PASS  total_amount_eur_matches_silver: silver=75175624425.55 gold=75175624425.55
+  PASS  every_fact_date_in_dim_date: orphans=0
+  PASS  every_fact_account_in_dim_account: orphans=0
+  PASS  every_fact_currency_in_dim_currency: orphans=0
+  PASS  dim_account_counts_reconcile: sent=489433 received=489433 fact_rows=489433
+
+[gold] rows written
+  fct_transactions: 489433
+  dim_account: 861070
+  dim_date: 31
+  dim_currency: 6
+
+[gold] fraud by transaction type (fraud should appear only in TRANSFER and CASH_OUT)
++--------+------+----------+-----------------+
+|txn_type|rows  |fraud_rows|total_amount_eur |
++--------+------+----------+-----------------+
+|CASH_IN |107683|0         |1.564496725557E10|
+|CASH_OUT|172057|318       |2.602704420044E10|
+|DEBIT   |3203  |0         |1.44265086E7     |
+|PAYMENT |165410|0         |1.8531734517E9   |
+|TRANSFER|41080 |341       |3.163601300924E10|
++--------+------+----------+-----------------+
+
+[gold] accounts by type and fraud involvement
++------------+----------------+------+
+|account_type|is_ever_in_fraud|count |
++------------+----------------+------+
+|CUSTOMER    |false           |694346|
+|CUSTOMER    |true            |1317  |
+|MERCHANT    |false           |165407|
++------------+----------------+------+
+
+[gold] dim_date sample
++--------+----------+----+-----+----------+---+--------+-----------+---------+----------+
+|date_key|date      |year|month|month_name|day|iso_week|day_of_week|day_name |is_weekend|
++--------+----------+----+-----+----------+---+--------+-----------+---------+----------+
+|20260101|2026-01-01|2026|1    |January   |1  |1       |4          |Thursday |false     |
+|20260102|2026-01-02|2026|1    |January   |2  |1       |5          |Friday   |false     |
+|20260103|2026-01-03|2026|1    |January   |3  |1       |6          |Saturday |true      |
+|20260104|2026-01-04|2026|1    |January   |4  |1       |7          |Sunday   |true      |
+|20260105|2026-01-05|2026|1    |January   |5  |2       |1          |Monday   |false     |
+|20260106|2026-01-06|2026|1    |January   |6  |2       |2          |Tuesday  |false     |
+|20260107|2026-01-07|2026|1    |January   |7  |2       |3          |Wednesday|false     |
++--------+----------+----+-----+----------+---+--------+-----------+---------+----------+
+only showing top 7 rows
+
