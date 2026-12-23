@@ -1,12 +1,12 @@
 # Banking Fraud Data Pipeline
 
-An end-to-end batch data pipeline for synthetic banking transactions. The target design uses an S3-compatible data lake (bronze/silver/gold), Apache Spark transformations, Snowflake, dbt, and Airflow.
+An end-to-end batch data pipeline for synthetic PaySim banking transactions. The local ingestion and PySpark Bronze/Silver/Gold layers run against MinIO. Snowflake, dbt, and Airflow integrations are planned.
 
-> **Project status:** The repository is currently in the architecture and scaffolding phase. The pipeline components and runnable configuration are still being added.
+> **Project status:** The local Bronze, Silver, and Gold pipeline is implemented. Warehouse loading, dbt marts, and scheduled orchestration are planned.
 
 ## Why this project
 
-Fraud monitoring requires reliable transaction history, consistent account and currency dimensions, and explainable business metrics. This project demonstrates how to build a layered data platform that can ingest synthetic transaction data, normalize exchange rates, apply data quality checks, and prepare daily fraud and account-risk marts.
+Fraud monitoring requires reliable transaction history, consistent account and currency dimensions, and explainable business metrics. The pipeline ingests synthetic transaction data, normalizes values with daily FX rates, applies data-quality checks, and builds analytics-ready dimensional data. It is a data pipeline project, not a fraud-classification model.
 
 ## Architecture
 
@@ -24,13 +24,13 @@ flowchart LR
         G["gold/"]
     end
 
-    subgraph SPARK["PySpark jobs"]
+    subgraph SPARK["PySpark jobs (implemented)"]
         J1["bronze<br/>schema and ingest metadata"]
         J2["silver<br/>clean, deduplicate, data quality"]
         J3["gold<br/>facts and dimensions"]
     end
 
-    subgraph WH["Snowflake"]
+    subgraph WH["Snowflake (planned)"]
         RAW["RAW"]
         STG["STAGING"]
         MART["MARTS"]
@@ -42,10 +42,10 @@ flowchart LR
     B --> J2 --> S
     S --> J3 --> G
     G -->|"COPY INTO"| RAW
-    RAW --> DBT["dbt models and tests"]
+    RAW --> DBT["dbt models and tests (planned)"]
     DBT --> STG --> MART --> BI["Analytics SQL"]
 
-    AF["Airflow DAG"] -. orchestrates .-> J1
+    AF["Airflow DAG (planned)"] -. orchestrates .-> J1
     AF -.-> J2
     AF -.-> J3
     AF -.-> RAW
@@ -53,28 +53,28 @@ flowchart LR
 
     DQ["Data quality checks"] -.-> J2
     DQ -.-> DBT
-    CI["GitHub Actions CI"] -.-> DBT
+    CI["GitHub Actions CI (planned)"] -.-> DBT
 ```
 
 ## Tech stack
 
-| Layer | Tool |
-|---|---|
-| Storage | Amazon S3 or MinIO |
-| Processing | PySpark |
-| Warehouse | Snowflake |
-| Transformation and testing | dbt |
-| Orchestration | Apache Airflow |
-| Packaging and CI | Docker and GitHub Actions |
+| Layer | Implemented | Planned |
+|---|---|---|
+| Storage | MinIO (S3-compatible) | AWS S3 |
+| Processing | PySpark | N/A |
+| Data warehouse | N/A | Snowflake |
+| Transformation and testing | Pytest | dbt |
+| Orchestration | N/A | Apache Airflow |
+| Packaging | Docker Compose | N/A |
 
 ## Data sources
 
 - **PaySim**: synthetic financial transactions used for fraud and anti-fraud experimentation.
 - **Frankfurter**: public daily foreign-exchange rates used to normalize transaction values.
 
-Source licensing and data acquisition details will be documented before the ingestion implementation is completed.
+The pipeline uses synthetic PaySim transactions and public daily foreign-exchange rates from Frankfurter.
 
-## Target data model
+## Data model
 
 - **Bronze:** validated source records with ingest metadata.
 - **Silver:** cleaned, deduplicated, standardized transactions and currencies.
@@ -83,7 +83,7 @@ Source licensing and data acquisition details will be documented before the inge
   - `dim_account`
   - `dim_date`
   - `dim_currency`
-- **dbt marts:** daily fraud-rate metrics and high-risk account metrics.
+- **Planned dbt marts:** daily fraud-rate metrics and high-risk account metrics.
 
 ## Repository layout
 
@@ -93,6 +93,7 @@ Source licensing and data acquisition details will be documented before the inge
 | `data/sample/` | Small local sample data |
 | `dbt/` | dbt models and tests |
 | `docker/` | Container configuration |
+| `docs/` | Progress log, decisions, and implementation evidence |
 | `docs/decisions/` | Architecture decision records |
 | `infra/` | AWS and Snowflake infrastructure |
 | `ingestion/` | Source ingestion code |
@@ -102,44 +103,46 @@ Source licensing and data acquisition details will be documented before the inge
 | `spark/common/` | Shared PySpark utilities |
 | `tests/` | Automated tests |
 
-## Planned pipeline stages
+## Implementation status
 
-1. Ingest PaySim and FX data into object storage.
-2. Add metadata and create bronze tables.
-3. Clean, deduplicate, standardize, and validate silver records.
-4. Build transaction facts and dimensions in the gold layer.
-5. Load gold records into Snowflake.
-6. Build dbt staging and mart models.
-7. Run orchestration and scheduled data-quality checks.
+Implemented:
+
+- Ingest PaySim and FX data into local MinIO-backed storage.
+- Create partitioned Bronze Parquet data with an explicit schema and ingestion metadata.
+- Deduplicate and standardize Silver data, normalize currencies, and quarantine hard-rule failures.
+- Build a Gold star schema with transaction facts and account, date, and currency dimensions.
+- Run seven Gold reconciliation checks before writing output.
+
+Planned:
+
+- Load Gold data into Snowflake.
+- Build dbt staging models, marts, and tests.
+- Add Airflow scheduling, retries, and end-to-end orchestration.
+- Add dashboard queries and further analytics.
 
 ## Data quality
 
-Planned checks include:
+Implemented data-quality checks include:
 
 - Schema and required-value validation
 - Duplicate detection
-- Quarantine storage for invalid records
-- Transaction balance reconciliation
-- dbt uniqueness, relationship, accepted-value, and freshness tests
+- Quarantine storage for hard-rule failures and flags for soft-rule issues
+- Transaction balance checks and Gold-layer reconciliation
+
+The current sample processes 489,433 transactions across 31 daily partitions. The project has 15 passing unit tests. A 4.2% destination-balance mismatch remains under investigation; details are recorded in the progress log.
+
+dbt uniqueness, relationship, accepted-value, and freshness tests are planned alongside CI.
 
 ## CI/CD
 
-The planned GitHub Actions workflow will run linting, unit tests, dbt builds against DuckDB for local/CI validation, and Docker builds.
+GitHub Actions CI is planned. Docker Compose runs local services, and pytest runs the unit tests.
 
-## Cost controls
+## Future work
 
-Planned cost controls include an XS Snowflake warehouse, 60-second auto-suspend, a Snowflake resource monitor, AWS budget alerts, and DuckDB for CI transformations that do not require a cloud warehouse.
-
-## Roadmap
-
-- Implement bronze, silver, and gold Spark jobs
-- Add Airflow scheduling and retries
-- Configure local MinIO and Docker Compose
-- Add Snowflake and dbt models
-- Add sample dashboard queries
-- Add streaming ingestion
-- Add slowly changing account dimensions
-- Add infrastructure as code
+- Configure Snowflake cost controls and dbt CI.
+- Add streaming ingestion.
+- Add slowly changing account dimensions.
+- Add infrastructure as code.
 
 ## Author
 
