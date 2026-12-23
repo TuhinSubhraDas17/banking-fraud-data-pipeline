@@ -36,3 +36,15 @@
 
 \- 10 unit tests pass. Evidence in docs/evidence/.
 
+
+
+\## Day 4 (Dec 23): Gold
+
+\- Star schema: fct\_transactions (489,433 rows, 31 daily partitions), dim\_account (861,070 accounts, derived from transactions), dim\_date (31 days), dim\_currency (6).
+
+\- Seven reconciliation checks run before any write; a failed check stops the job. All pass.
+
+\- Cross-check: fraud appears only in TRANSFER (341) and CASH\_OUT (318), matching silver's 659.
+
+\- 15 unit tests pass. Daily fraud marts deferred to dbt (Day 5).
+
