@@ -48,3 +48,17 @@
 
 \- 15 unit tests pass. Daily fraud marts deferred to dbt (Day 5).
 
+
+
+\## Day 5 (Dec 24): dbt on DuckDB
+
+\- Loader script copies gold Parquet from the local S3 store into a DuckDB raw schema; counts match gold exactly (489,433 / 861,070 / 31 / 6).
+
+\- dbt project: 3 staging views, 2 marts (mart\_daily\_fraud, mart\_high\_risk\_accounts) and 25 tests, including 2 singular tests. dbt build: PASS=30 WARN=0 ERROR=0.
+
+\- Daily mart: 31 days, 29 reportable (minimum 500 transactions per day). The two excluded days have 21 and 83 transactions (fraud rate 100% and 28.9%), so the volume rule keeps them out of the headline numbers.
+
+\- Watchlist: 659 accounts (641 fraud plus drain pattern, 18 fraud only, 0 drain only). In PaySim the drain pattern coincides with the fraud label, so the list does not surface unlabelled accounts. Documented as a limitation, not a detection result.
+
+\- Open: 4.2% destination-balance mismatches from Day 3 are still unexplained.
+
