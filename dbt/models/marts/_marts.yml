@@ -1,0 +1,23 @@
+version: 2
+
+models:
+  - name: mart_daily_fraud
+    description: Daily transaction and fraud counts with a minimum-volume flag.
+    columns:
+      - name: event_date
+        data_tests: [unique, not_null]
+      - name: txn_count
+        data_tests: [not_null]
+      - name: fraud_rate_pct
+        data_tests: [not_null]
+
+  - name: mart_high_risk_accounts
+    description: Sender accounts with confirmed fraud involvement or a balance-drain pattern.
+    columns:
+      - name: account_id
+        data_tests: [unique, not_null]
+      - name: risk_reason
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [FRAUD_AND_DRAIN, FRAUD_ONLY, DRAIN_ONLY]

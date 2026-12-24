@@ -1,0 +1,67 @@
+version: 2
+
+sources:
+  - name: gold
+    description: Gold Parquet tables from the lake, loaded into the warehouse raw schema.
+    schema: raw
+    tables:
+      - name: fct_transactions
+      - name: dim_account
+      - name: dim_date
+      - name: dim_currency
+        columns:
+          - name: currency_code
+            data_tests: [unique, not_null]
+
+models:
+  - name: stg_transactions
+    description: One row per transaction, selected from the gold fact table.
+    columns:
+      - name: transaction_id
+        data_tests: [unique, not_null]
+      - name: txn_type
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [PAYMENT, TRANSFER, CASH_OUT, CASH_IN, DEBIT]
+      - name: account_orig
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('stg_accounts')
+                field: account_id
+      - name: account_dest
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('stg_accounts')
+                field: account_id
+      - name: source_currency
+        data_tests:
+          - relationships:
+              arguments:
+                to: source('gold', 'dim_currency')
+                field: currency_code
+      - name: amount_eur
+        data_tests: [not_null]
+      - name: is_fraud
+        data_tests: [not_null]
+
+  - name: stg_accounts
+    description: One row per account seen as sender or receiver (derived from transactions).
+    columns:
+      - name: account_id
+        data_tests: [unique, not_null]
+      - name: account_type
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [CUSTOMER, MERCHANT, OTHER]
+
+  - name: stg_dates
+    description: One row per calendar day in the fact range.
+    columns:
+      - name: calendar_date
+        data_tests: [unique, not_null]
+      - name: date_key
+        data_tests: [unique]
