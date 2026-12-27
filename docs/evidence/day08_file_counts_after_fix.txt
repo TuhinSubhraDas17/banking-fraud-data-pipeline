@@ -1,0 +1,2 @@
+﻿silver/transactions/ 31 files, 57 MB, 0 leftover staging objects
+gold/fct_transactions/ 31 files, 57 MB, 0 leftover staging objects

@@ -36,3 +36,12 @@
 - Daily mart: 31 days, 29 reportable (minimum 500 transactions per day). The two excluded days have 21 and 83 transactions (fraud rate 100% and 28.9%), so the volume rule keeps them out of the headline numbers.
 - Watchlist: 659 accounts (641 fraud plus drain pattern, 18 fraud only, 0 drain only). In PaySim the drain pattern coincides with the fraud label, so the list does not surface unlabelled accounts. Documented as a limitation, not a detection result.
 - Open: 4.2% destination-balance mismatches from Day 3 are still unexplained.
+
+## Day 8 (Dec 27): Airflow
+
+- Airflow DAG `fraud_pipeline` runs bronze, silver, gold, the DuckDB load and dbt build, each in its own container (DockerOperator). All five tasks green, triggered by hand.
+- Problem: gold hit its 20-minute timeout while writing. Silver had 5,866 small files (141 MB), about 200 per event_date.
+- Fix: repartition by event_date before the silver and gold writes, and spark.sql.shuffle.partitions lowered from 200 to 8. Silver now has 31 files. Run on their own, silver took 143 seconds and gold 93 seconds.
+- Spark is limited to 4 CPUs in the DAG, because using all 8 made the laptop unusable.
+- Failure test: silver was given an unknown currency. It failed after three tries and the later tasks did not run. After the fix, silver and its downstream tasks were cleared and went green without rerunning bronze.
+- Evidence in docs/evidence/ (day08_*).
