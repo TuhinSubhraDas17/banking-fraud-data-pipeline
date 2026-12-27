@@ -29,5 +29,25 @@ services:
       - ./tests:/app/tests
     working_dir: /app
 
+  airflow:
+    image: apache/airflow:3.4.1
+    container_name: capstone-airflow
+    command: standalone
+    depends_on:
+      - s3
+    ports:
+      - "127.0.0.1:8080:8080"
+    env_file: .env
+    environment:
+      AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+      AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_ALL_ADMINS: "true"
+    volumes:
+      - ./airflow/dags:/opt/airflow/dags
+      - /var/run/docker.sock:/var/run/docker.sock
+
 volumes:
   s3_data:
+
+networks:
+  default:
+    name: capstone-net
