@@ -210,7 +210,7 @@ def main() -> None:
         sys.exit(1)
 
     base = f"s3a://{BUCKET}/gold"
-    fct.write.mode("overwrite").partitionBy("event_date").parquet(f"{base}/fct_transactions")
+    fct.repartition("event_date").write.mode("overwrite").partitionBy("event_date").parquet(f"{base}/fct_transactions")
     dim_account.write.mode("overwrite").parquet(f"{base}/dim_account")
     dim_date.write.mode("overwrite").parquet(f"{base}/dim_date")
     dim_currency.write.mode("overwrite").parquet(f"{base}/dim_currency")

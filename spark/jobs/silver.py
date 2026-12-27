@@ -187,7 +187,7 @@ def main() -> None:
     silver = flagged.filter(F.size("dq_hard_failures") == 0)
     quarantine = flagged.filter(F.size("dq_hard_failures") > 0)
 
-    silver.write.mode("overwrite").partitionBy("event_date").parquet(f"s3a://{BUCKET}/silver/transactions")
+    silver.repartition("event_date").write.mode("overwrite").partitionBy("event_date").parquet(f"s3a://{BUCKET}/silver/transactions")
     quarantine.write.mode("overwrite").parquet(f"s3a://{BUCKET}/quarantine/transactions")
 
     report = build_report(spark, flagged, bronze_rows, duplicates_removed)
