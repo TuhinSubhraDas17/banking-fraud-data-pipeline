@@ -53,6 +53,7 @@ requests==2.34.2
 rpds-py==2026.9.1
 s3transfer==0.19.4
 six==1.17.0
+snowflake-connector-python==5.4.0
 snowplow-tracker==1.1.1
 sqlglot==30.41.0
 sqlparse==0.6.1
