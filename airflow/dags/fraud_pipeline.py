@@ -36,6 +36,21 @@ WAREHOUSE = {
     "execution_timeout": timedelta(minutes=10),
 }
 
+# Settings shared by the Snowflake load and dbt on Snowflake
+SNOWFLAKE = {
+    **WAREHOUSE,
+    "environment": {
+        "S3_ENDPOINT": "http://s3:9000",
+        "SNOWFLAKE_PRIVATE_KEY_FILE": "/secrets/capstone_snowflake.p8",
+    },
+    "private_environment": {
+        **SPARK["private_environment"],
+        "SNOWFLAKE_ACCOUNT": os.environ["SNOWFLAKE_ACCOUNT"],
+        "SNOWFLAKE_USER": os.environ["SNOWFLAKE_USER"],
+    },
+    "mounts": [Mount(source="capstone_secrets", target="/secrets", type="volume", read_only=True)],
+}
+
 with DAG(
     dag_id="fraud_pipeline",
     schedule=None,
@@ -80,4 +95,18 @@ with DAG(
         **WAREHOUSE,
     )
 
-    bronze >> silver >> gold >> load_duckdb >> dbt_build
+    load_snowflake = DockerOperator(
+        task_id="load_snowflake",
+        command=["python", "scripts/load_gold_to_snowflake.py"],
+        **SNOWFLAKE,
+    )
+
+    dbt_snowflake = DockerOperator(
+        task_id="dbt_snowflake",
+        command=["dbt", "build", "--project-dir", "dbt", "--profiles-dir", "dbt", "--target", "snowflake"],
+        **SNOWFLAKE,
+    )
+
+    bronze >> silver >> gold
+    gold >> load_duckdb >> dbt_build
+    gold >> load_snowflake >> dbt_snowflake
