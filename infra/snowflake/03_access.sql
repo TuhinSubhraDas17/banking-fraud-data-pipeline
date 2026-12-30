@@ -24,3 +24,4 @@ SELECT CURRENT_ORGANIZATION_NAME() || '-' || CURRENT_ACCOUNT_NAME();
 CREATE SCHEMA IF NOT EXISTS capstone.analytics;
 GRANT USAGE, CREATE TABLE, CREATE VIEW ON SCHEMA capstone.analytics TO ROLE capstone_loader;
 
+GRANT ROLE capstone_loader TO ROLE sysadmin;

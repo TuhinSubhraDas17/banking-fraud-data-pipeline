@@ -1,8 +1,8 @@
 # Banking Fraud Data Pipeline
 
-An end-to-end batch data pipeline for synthetic PaySim banking transactions. The local ingestion and PySpark Bronze/Silver/Gold layers run against MinIO. DuckDB and dbt provide local analytical marts, with Apache Airflow orchestrating the full pipeline.
+An end-to-end batch data pipeline for synthetic PaySim banking transactions. The local ingestion and PySpark Bronze/Silver/Gold layers run against MinIO. Gold is loaded into both DuckDB (local) and Snowflake, where the same dbt project builds and tests the marts. Apache Airflow orchestrates the full pipeline.
 
-> **Project status:** Bronze, Silver, Gold, DuckDB loading, dbt transformations, and containerized Airflow orchestration are implemented locally. Snowflake is the next warehouse integration target.
+> **Project status:** Bronze, Silver, Gold, DuckDB loading, Snowflake loading, dbt on both warehouses, and containerized Airflow orchestration are implemented. Runs are triggered by hand. AWS S3 and CI are next.
 
 ## Why this project
 
@@ -36,9 +36,9 @@ flowchart LR
         MART["MARTS"]
     end
 
-    subgraph SN["Snowflake (planned)"]
+    subgraph SN["Snowflake (implemented)"]
         RAW["RAW"]
-        SNMART["MARTS"]
+        SNMART["ANALYTICS"]
     end
 
     A1 --> R
@@ -49,17 +49,21 @@ flowchart LR
     G --> RAWD
     RAWD --> DBT["dbt staging and marts"]
     DBT --> STG --> MART --> BI["Daily fraud analytics"]
-    G -. "COPY INTO (planned)" .-> RAW
-    RAW -.-> SNMART
+    G -- "PUT and COPY INTO" --> RAW
+    RAW --> DBTSN["dbt staging and marts"]
+    DBTSN --> SNMART --> BI
 
     AF["Airflow fraud_pipeline DAG"] -. orchestrates .-> J1
     AF -.-> J2
     AF -.-> J3
     AF -.-> RAWD
     AF -.-> DBT
+    AF -.-> RAW
+    AF -.-> DBTSN
 
     DQ["Data quality checks"] -.-> J2
     DQ -.-> DBT
+    DQ -.-> DBTSN
     CI["GitHub Actions CI (planned)"] -.-> DBT
 ```
 
@@ -69,7 +73,7 @@ flowchart LR
 |---|---|---|
 | Storage | MinIO (S3-compatible) | AWS S3 |
 | Processing | PySpark | N/A |
-| Data warehouse | DuckDB | Snowflake |
+| Data warehouse | DuckDB, Snowflake | N/A |
 | Transformation and testing | dbt, Pytest | CI dashboards |
 | Orchestration | Apache Airflow with DockerOperator | Cloud scheduling |
 | Packaging | Docker Compose | N/A |
@@ -121,12 +125,15 @@ Implemented:
 - Run seven Gold reconciliation checks before writing output.
 - Load Gold Parquet data into DuckDB raw tables.
 - Build dbt staging models and marts with uniqueness, relationship, accepted-value, and singular tests.
-- Orchestrate Bronze, Silver, Gold, DuckDB loading, and dbt build through an Airflow DAG.
+- Load Gold into Snowflake with PUT and COPY INTO, in one transaction per table, with row-count checks.
+- Run the same dbt models and tests on Snowflake in a separate `ANALYTICS` schema.
+- Sign in to Snowflake with a key pair and a least-privilege service role.
+- Orchestrate all seven steps through an Airflow DAG, with separate DuckDB and Snowflake branches after Gold.
 - Repartition Silver and Gold fact data by `event_date` and limit Spark shuffle partitions to 8.
 
 Planned:
 
-- Load Gold data into Snowflake.
+- Move the lake to AWS S3.
 - Add cloud scheduling and environment promotion.
 - Add dashboard queries and further analytics.
 
@@ -139,9 +146,9 @@ Implemented data-quality checks include:
 - Quarantine storage for hard-rule failures and flags for soft-rule issues
 - Transaction balance checks and Gold-layer reconciliation
 
-The current sample processes 489,433 transactions across 31 daily partitions. The project has 15 passing unit tests and the dbt build passes 30 checks. Silver writes one Parquet file per event date after repartitioning. A 4.2% destination-balance mismatch remains under investigation; details are recorded in the progress log.
+The current sample processes 489,433 transactions across 31 daily partitions. The project has 15 passing unit tests and the dbt build finishes with PASS=30 (5 models and 25 tests) on both DuckDB and Snowflake. Silver writes one Parquet file per event date after repartitioning. A 4.2% destination-balance mismatch remains under investigation; details are recorded in the progress log.
 
-The Airflow pipeline includes retries and failure isolation between tasks. A failure in Silver stops downstream Gold, DuckDB, and dbt tasks.
+The Airflow pipeline includes retries and failure isolation between tasks. A failure in Silver stops every later task. After Gold, a failure in the Snowflake branch does not stop the DuckDB branch, and the other way round.
 
 ## CI/CD
 
@@ -149,7 +156,7 @@ GitHub Actions CI is planned. Docker Compose runs local S3 and Airflow services,
 
 ## Future work
 
-- Configure Snowflake cost controls and dbt CI.
+- Add dbt CI and further Snowflake cost controls.
 - Add streaming ingestion.
 - Add slowly changing account dimensions.
 - Add infrastructure as code.

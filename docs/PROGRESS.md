@@ -45,3 +45,22 @@
 - Spark is limited to 4 CPUs in the DAG, because using all 8 made the laptop unusable.
 - Failure test: silver was given an unknown currency. It failed after three tries and the later tasks did not run. After the fix, silver and its downstream tasks were cleared and went green without rerunning bronze.
 - Evidence in docs/evidence/ (day08_*).
+
+## Day 9 (Dec 28): Snowflake load
+
+- Database `CAPSTONE` with a `RAW` schema, an internal stage and four tables. SQL is in infra/snowflake/.
+- A service user signs in with a key pair. Its role, `capstone_loader`, can only use the capstone objects and one warehouse. The private key stays outside the repo.
+- `scripts/load_gold_to_snowflake.py` writes each gold table to one Parquet file, uploads it with PUT, then runs DELETE and COPY INTO in one transaction. A failed load rolls back and a rerun does not create duplicates.
+- event_date exists only in the lake folder names, so the script adds it back as a column before the upload.
+- Row counts match gold in all four tables (489,433 / 861,070 / 31 / 6), also after a second run.
+
+## Day 11 (Dec 30): dbt on Snowflake and the full DAG
+
+- The same dbt project now runs on two targets: `dev` (DuckDB) and `snowflake`. Results go to a separate `ANALYTICS` schema. dbt build on Snowflake: PASS=30 WARN=0 ERROR=0.
+- One model needed a change: the quoted column "date" became date, because quoted names are case-sensitive in Snowflake.
+- The marts have 31 and 659 rows, the same as in DuckDB.
+- The Airflow DAG has two new tasks, `load_snowflake` and `dbt_snowflake`. After gold it splits into a DuckDB branch and a Snowflake branch, so a failure in one does not stop the other.
+- The key reaches the containers through a read-only Docker volume, not through an image.
+- Full run: 7 tasks green in 6 min 20 s, triggered by hand. The Snowflake load took 72 seconds and dbt on Snowflake 21 seconds.
+- Open: 4.2% destination-balance mismatches from Day 3 are still unexplained.
+- Evidence in docs/evidence/ (day09_* and day11_*).
