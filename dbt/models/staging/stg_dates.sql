@@ -1,6 +1,6 @@
 select
     date_key,
-    "date" as calendar_date,
+    date as calendar_date,
     year,
     month,
     month_name,
