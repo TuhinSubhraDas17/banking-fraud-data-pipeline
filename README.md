@@ -41,6 +41,7 @@ flowchart LR
     subgraph SN["Snowflake (implemented)"]
         RAW["RAW"]
         SNMART["ANALYTICS"]
+        ALERTS["ALERTS"]
     end
 
     A1 --> R
@@ -53,6 +54,7 @@ flowchart LR
     DBT --> STG --> MART --> BI["Daily fraud analytics"]
     G -- "PUT and COPY INTO" --> RAW
     RAW --> DBTSN["dbt staging and marts"]
+    RAW -- "stream and task" --> ALERTS
     DBTSN --> SNMART --> BI
 
     AF["Airflow fraud_pipeline DAG"] -. orchestrates .-> J1
@@ -131,6 +133,7 @@ Implemented:
 - Build dbt staging models and marts with uniqueness, relationship, accepted-value, and singular tests.
 - Load Gold into Snowflake with PUT and COPY INTO, in one transaction per table, with row-count checks.
 - Run the same dbt models and tests on Snowflake in a separate `ANALYTICS` schema.
+- Create fraud alerts in Snowflake with a stream and a triggered task. A MERGE on the transaction id means a reload adds no duplicate alerts.
 - Sign in to Snowflake with a key pair and a least-privilege service role.
 - Orchestrate all seven steps through an Airflow DAG, with separate DuckDB and Snowflake branches after Gold.
 - Repartition Silver and Gold fact data by `event_date` and limit Spark shuffle partitions to 8.

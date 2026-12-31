@@ -65,10 +65,12 @@
 - Open: 4.2% destination-balance mismatches from Day 3 are still unexplained.
 - Evidence in docs/evidence/ (day09_* and day11_*).
 
-## Day 12 (Dec 31): CI with GitHub Actions
+## Day 12 (Dec 31): CI and Snowflake fraud alerts
 
 - Every push to main and every pull request now builds both Docker images, runs the 15 unit tests, builds small gold tables from the 5k sample, runs the 7 gold checks, loads DuckDB and runs dbt build.
 - CI uses the real silver and gold functions with a fixed exchange rate, so it needs no S3 store, no API call and no Snowflake keys.
 - Test gap found: a wrong weekend rule (Friday and Saturday) passed all tests, because only Thursday and Saturday were checked. Added checks for Sunday and Friday.
 - Proved it on a pull request: CI went red with the wrong rule and green after the fix.
+- Snowflake fraud alerts: an append-only stream on `raw.fct_transactions` and a task that starts when the stream has data (no schedule). The task merges fraud rows into `alerts.fraud_alerts`.
+- First load created 659 alerts, one per fraud transaction. A second load of the same data started the task again and added none, because the MERGE inserts only new transaction ids.
 - Evidence in docs/evidence/ (day12_*).
