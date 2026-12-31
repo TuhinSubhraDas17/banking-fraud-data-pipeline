@@ -80,6 +80,8 @@ def test_dim_date_weekend_and_week_numbers(spark):
     assert days[date(2026, 1, 3)].day_name == "Saturday"
     assert days[date(2026, 1, 5)].day_of_week == 1
     assert days[date(2026, 1, 5)].iso_week == 2
+    assert days[date(2026, 1, 4)].is_weekend is True  # Sunday
+    assert days[date(2026, 1, 2)].is_weekend is False  # Friday    
 
 
 def test_checks_pass_on_consistent_data(spark):
