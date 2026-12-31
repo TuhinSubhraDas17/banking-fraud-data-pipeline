@@ -84,6 +84,60 @@ flowchart LR
 | Orchestration | Apache Airflow with DockerOperator | Cloud scheduling |
 | Packaging | Docker Compose | N/A |
 
+## How to run
+
+### Quick check (only Docker needed)
+
+This is what CI runs. It uses the 5,000-row sample in the repo and needs no accounts. The commands work in PowerShell and Bash.
+
+```bash
+git clone https://github.com/TuhinSubhraDas17/banking-fraud-data-pipeline.git
+cd banking-fraud-data-pipeline
+
+docker build -f docker/Dockerfile.spark -t capstone-spark .
+docker build -f docker/Dockerfile.dbt -t capstone-dbt .
+
+docker run --rm -v "$PWD/tests:/app/tests" capstone-spark python -m pytest tests -v
+docker run --rm -v "$PWD/scripts:/app/scripts" -v "$PWD/data:/app/data" capstone-spark python scripts/build_ci_gold.py
+docker run --rm -v "$PWD/data:/app/data" capstone-dbt python scripts/load_gold_to_duckdb.py --source data/gold_fixture
+docker run --rm -v "$PWD/data:/app/data" -w /app/dbt capstone-dbt dbt build
+```
+
+Expected result: 15 tests pass, 7 gold checks pass, and dbt ends with `PASS=30`.
+
+### Full pipeline with Airflow
+
+Needs Docker and Python 3.12. Build both images first, as shown above.
+
+1. Copy `.env.example` to `.env`. The default values work for the local S3 store.
+2. Install the Python packages in a virtual environment: `pip install -r requirements.txt`
+3. Start the S3 store: `docker compose up -d s3`
+4. Land the raw data. Both scripts store it under today's date in UTC.
+
+   ```bash
+   python ingestion/load_paysim.py --file data/sample/paysim_5k.csv
+   python ingestion/fetch_fx_rates.py --start 2025-12-30 --end 2026-01-31
+   ```
+
+5. Start Airflow: `docker compose up -d airflow`
+6. Open http://localhost:8080, trigger `fraud_pipeline`, and set `ingest_date` to today's date in UTC.
+
+Without a Snowflake account, `load_snowflake` and `dbt_snowflake` fail and the run is marked failed. The other five tasks still finish.
+
+For the 489,433-row version, download the PaySim CSV from Kaggle into `data/raw/`, run `python scripts/make_sample.py`, and run `load_paysim.py` without `--file`.
+
+### Snowflake (optional)
+
+1. Run `01_setup.sql` and `02_tables.sql` from `infra/snowflake/`. The scripts expect a warehouse named `learn_wh`.
+2. Set `KEY_FILE` in `scripts/make_snowflake_key.py` to a path outside the repo, then run it to create a key pair.
+3. Paste the public key into `03_access.sql` and run it, then run `04_fraud_alerts.sql`.
+4. Fill in the three `SNOWFLAKE_` values in `.env` and test the sign-in with `python scripts/check_snowflake.py`.
+5. Copy the private key into the Docker volume that Airflow uses:
+
+   ```bash
+   docker run --rm -v <folder with the key>:/from:ro -v capstone_secrets:/to python:3.12-slim cp /from/capstone_snowflake.p8 /to/
+   ```
+
 ## Data sources
 
 - **PaySim**: synthetic financial transactions used for fraud and anti-fraud experimentation.
@@ -114,7 +168,6 @@ The pipeline uses synthetic PaySim transactions and public daily foreign-exchang
 | `docs/decisions/` | Architecture decision records |
 | `infra/` | AWS and Snowflake infrastructure |
 | `ingestion/` | Source ingestion code |
-| `quality/` | Shared data-quality checks |
 | `scripts/` | Local setup and utility scripts |
 | `spark/jobs/` | PySpark pipeline jobs |
 | `spark/common/` | Shared PySpark utilities |
