@@ -127,7 +127,7 @@ def build_dim_date(spark: SparkSession, start: date, end: date) -> DataFrame:
         # 1 = Monday ... 7 = Sunday (Spark's dayofweek is 1 = Sunday)
         ((F.dayofweek("date") + 5) % 7 + 1).alias("day_of_week"),
         F.date_format("date", "EEEE").alias("day_name"),
-        F.dayofweek("date").isin(1, 7).alias("is_weekend"),
+        F.dayofweek("date").isin(6, 7).alias("is_weekend"),
     )
 
 
