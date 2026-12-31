@@ -1,8 +1,10 @@
 # Banking Fraud Data Pipeline
 
+[![CI](https://github.com/TuhinSubhraDas17/banking-fraud-data-pipeline/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/TuhinSubhraDas17/banking-fraud-data-pipeline/actions/workflows/ci.yml)
+
 An end-to-end batch data pipeline for synthetic PaySim banking transactions. The local ingestion and PySpark Bronze/Silver/Gold layers run against MinIO. Gold is loaded into both DuckDB (local) and Snowflake, where the same dbt project builds and tests the marts. Apache Airflow orchestrates the full pipeline.
 
-> **Project status:** Bronze, Silver, Gold, DuckDB loading, Snowflake loading, dbt on both warehouses, and containerized Airflow orchestration are implemented. Runs are triggered by hand. AWS S3 and CI are next.
+> **Project status:** Bronze, Silver, Gold, DuckDB loading, Snowflake loading, dbt on both warehouses, and containerized Airflow orchestration are implemented. Runs are triggered by hand. GitHub Actions runs the tests on every push. AWS S3 is next.
 
 ## Why this project
 
@@ -64,7 +66,9 @@ flowchart LR
     DQ["Data quality checks"] -.-> J2
     DQ -.-> DBT
     DQ -.-> DBTSN
-    CI["GitHub Actions CI (planned)"] -.-> DBT
+    CI["GitHub Actions CI"] -. tests .-> J2
+    CI -.-> J3
+    CI -.-> DBT
 ```
 
 ## Tech stack
@@ -74,7 +78,7 @@ flowchart LR
 | Storage | MinIO (S3-compatible) | AWS S3 |
 | Processing | PySpark | N/A |
 | Data warehouse | DuckDB, Snowflake | N/A |
-| Transformation and testing | dbt, Pytest | CI dashboards |
+| Transformation and testing | dbt, Pytest, GitHub Actions | N/A |
 | Orchestration | Apache Airflow with DockerOperator | Cloud scheduling |
 | Packaging | Docker Compose | N/A |
 
@@ -152,11 +156,17 @@ The Airflow pipeline includes retries and failure isolation between tasks. A fai
 
 ## CI/CD
 
-GitHub Actions CI is planned. Docker Compose runs local S3 and Airflow services, pytest covers Python jobs, and dbt build runs staging models and marts with their tests.
+GitHub Actions runs on every push to `main` and on every pull request:
+
+1. Build the Spark image and run the 15 unit tests.
+2. Build small gold tables from the 5k sample and run the seven reconciliation checks.
+3. Build the dbt image, load the small gold tables into DuckDB and run `dbt build`.
+
+CI uses no cloud accounts or secrets. The Snowflake steps run only from Airflow.
 
 ## Future work
 
-- Add dbt CI and further Snowflake cost controls.
+- Add further Snowflake cost controls.
 - Add streaming ingestion.
 - Add slowly changing account dimensions.
 - Add infrastructure as code.
