@@ -1,0 +1,36 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v7
+
+      - name: Build the Spark image
+        run: docker build -f docker/Dockerfile.spark -t capstone-spark .
+
+      - name: Run the unit tests
+        run: docker run --rm -v "$PWD/tests:/app/tests" capstone-spark python -m pytest tests -v
+
+      - name: Build small gold tables and run the gold checks
+        run: docker run --rm -v "$PWD/scripts:/app/scripts" -v "$PWD/data:/app/data" capstone-spark python scripts/build_ci_gold.py
+
+      - name: Build the dbt image
+        run: docker build -f docker/Dockerfile.dbt -t capstone-dbt .
+
+      - name: Load gold into DuckDB
+        run: docker run --rm -v "$PWD/data:/app/data" capstone-dbt python scripts/load_gold_to_duckdb.py --source data/gold_fixture
+
+      - name: Build the dbt models and run the dbt tests
+        run: docker run --rm -v "$PWD/data:/app/data" -w /app/dbt capstone-dbt dbt build
