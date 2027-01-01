@@ -228,8 +228,8 @@ CI uses no cloud accounts or secrets. The Snowflake steps run only from Airflow.
 - Split the post-Gold workflow into independent DuckDB and Snowflake branches so one warehouse failure does not stop the other.
 - Added a Snowflake fraud-alert stream and triggered task with idempotent MERGE behavior.
 - Repartitioned Silver and Gold data by `event_date` and limited Spark shuffle partitions to 8.
-- Added pull-request CI coverage that proves the data-quality tests catch regressions.
-- Explained the remaining destination-balance mismatch and documented it as a simulator batch-balance effect rather than a data-loss issue.
+- Added CI on every pull request. A planted bug exposed a gap in the tests, which was then fixed.
+- Explained 93% of the destination-balance mismatches as an effect of how the simulator writes balances.
 
 Implementation evidence is available in [`docs/evidence/`](docs/evidence/), the build decisions are recorded in [`docs/decisions/`](docs/decisions/), and the day-by-day log is in [`docs/PROGRESS.md`](docs/PROGRESS.md).
 
