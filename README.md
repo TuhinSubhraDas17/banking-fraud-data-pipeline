@@ -206,7 +206,9 @@ Implemented data-quality checks include:
 - Quarantine storage for hard-rule failures and flags for soft-rule issues
 - Transaction balance checks and Gold-layer reconciliation
 
-The current sample processes 489,433 transactions across 31 daily partitions. The project has 15 passing unit tests and the dbt build finishes with PASS=30 (5 models and 25 tests) on both DuckDB and Snowflake. Silver writes one Parquet file per event date after repartitioning. A 4.2% destination-balance mismatch remains under investigation; details are recorded in the progress log.
+The current sample processes 489,433 transactions across 31 daily partitions. The project has 15 passing unit tests and the dbt build finishes with PASS=30 (5 models and 25 tests) on both DuckDB and Snowflake. Silver writes one Parquet file per event date after repartitioning.
+
+One soft rule flags 4.2% of transactions, because the receiver's old balance plus the amount does not match the new balance. An analysis of the full PaySim file explains 93% of them. Most come from how the simulator writes balances: the new balance is the one after the account's last transaction in a batch, not after each row. The rows stay in the data with a flag. See `scripts/explain_dest_mismatch.py` and the progress log.
 
 The Airflow pipeline includes retries and failure isolation between tasks. A failure in Silver stops every later task. After Gold, a failure in the Snowflake branch does not stop the DuckDB branch, and the other way round.
 

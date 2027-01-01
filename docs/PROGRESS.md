@@ -74,3 +74,12 @@
 - Snowflake fraud alerts: an append-only stream on `raw.fct_transactions` and a task that starts when the stream has data (no schedule). The task merges fraud rows into `alerts.fraud_alerts`.
 - First load created 659 alerts, one per fraud transaction. A second load of the same data started the task again and added none, because the MERGE inserts only new transaction ids.
 - Evidence in docs/evidence/ (day12_*).
+
+## Day 13 (Jan 1): Destination-balance mismatch explained
+
+- The open item from Day 3 (20,679 flagged rows, 4.2% of the sample) is now mostly explained.
+- Cause: in PaySim the old balance moves row by row, but the new balance is the same for a whole batch of rows. It is the balance after the account's last transaction in the batch, so old balance + amount matches the new balance only at the end of a batch.
+- Checked on the full PaySim file with `scripts/explain_dest_mismatch.py`, because the sample keeps only every 13th row and breaks the batches.
+- Result for the sample's 20,679 rows: 90.8% batch balance, 2.3% receiver balance never updated, 6.9% not explained (1,435 rows, 0.3% of all transactions).
+- Decision: keep the soft flag and document it. The rows are valid, so nothing is dropped or corrected.
+- Evidence in docs/evidence/ (day13_*).
