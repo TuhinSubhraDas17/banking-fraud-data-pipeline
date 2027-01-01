@@ -4,7 +4,7 @@
 
 An end-to-end batch data pipeline for synthetic PaySim banking transactions. The local ingestion and PySpark Bronze/Silver/Gold layers run against MinIO. Gold is loaded into both DuckDB (local) and Snowflake, where the same dbt project builds and tests the marts. Apache Airflow orchestrates the full pipeline.
 
-> **Project status:** Bronze, Silver, Gold, DuckDB loading, Snowflake loading, dbt on both warehouses, and containerized Airflow orchestration are implemented. Runs are triggered by hand. GitHub Actions runs the tests on every push. AWS S3 is next.
+> **Project status:** Bronze, Silver, Gold, DuckDB loading, Snowflake loading, dbt on both warehouses, Snowflake fraud alerts, and containerized Airflow orchestration are implemented. Airflow runs are triggered by hand and GitHub Actions validates the pipeline on every push and pull request. AWS S3 and cloud scheduling are next.
 
 ## Why this project
 
@@ -221,6 +221,17 @@ GitHub Actions runs on every push to `main` and on every pull request:
 3. Build the dbt image, load the small gold tables into DuckDB and run `dbt build`.
 
 CI uses no cloud accounts or secrets. The Snowflake steps run only from Airflow.
+
+## Latest updates
+
+- Added a containerized Apache Airflow DAG that orchestrates Bronze, Silver, Gold, DuckDB loading, dbt validation, Snowflake loading, and Snowflake dbt validation.
+- Split the post-Gold workflow into independent DuckDB and Snowflake branches so one warehouse failure does not stop the other.
+- Added a Snowflake fraud-alert stream and triggered task with idempotent MERGE behavior.
+- Repartitioned Silver and Gold data by `event_date` and limited Spark shuffle partitions to 8.
+- Added pull-request CI coverage that proves the data-quality tests catch regressions.
+- Explained the remaining destination-balance mismatch and documented it as a simulator batch-balance effect rather than a data-loss issue.
+
+Implementation evidence is available in [`docs/evidence/`](docs/evidence/), the build decisions are recorded in [`docs/decisions/`](docs/decisions/), and the day-by-day log is in [`docs/PROGRESS.md`](docs/PROGRESS.md).
 
 ## Future work
 
